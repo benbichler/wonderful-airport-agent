@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8501:8501"
+    env_file: .env
+    volumes:
+      # Keep downloaded data on the host, so it survives rebuilds and isn't downloaded twice.
+      - ./data/raw:/app/data/raw
+      - ./data/cache:/app/data/cache
+    restart: unless-stopped
