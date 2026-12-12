@@ -42,7 +42,9 @@ class AirportData:
             "state": row["state"],
             "score": row["score"],
             "rank": None if pd.isna(row["rank"]) else f"{int(row['rank'])} of {scores.attrs['ranked_airports']}",
+            "score_percentile": _round(row["score_percentile"]),
             "components": {c: _round(row[c]) for c in DEFAULT_WEIGHTS},
+            "components_percentile": {c: _round(row[f"{c}_percentile"]) for c in DEFAULT_WEIGHTS},
             "passengers_last_12m": _round(row["passengers"], 0),
             "load_factor_pct": _pct(row["load_factor"]),
             "growth_per_year_since_2019_pct": _pct(row["growth_vs_2019"]),
@@ -89,6 +91,7 @@ def rank_airports(data: AirportData, region: str | None = None, airports_list: l
         "period": data.period(),
         "weights": {k: round(v, 2) for k, v in scores.attrs["weights"].items()},
         "only_ranks_airports_with_at_least": f"{MIN_PASSENGERS:,} passengers a year",
+        "below_that_so_not_ranked": [c for c in picked.index if not scores.loc[c, "eligible"]] or None,
         "results": [data.summary(c, scores) for c in picked.index],
     }
 

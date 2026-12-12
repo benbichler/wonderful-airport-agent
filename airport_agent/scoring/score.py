@@ -1,8 +1,9 @@
 """Expansion Opportunity Score: a deterministic 0-100 ranking of US airports.
 
-Each component is 0-100. Most are percentiles against all US airports above
-the size floor (70 = better than 70% of them). Size fit is a fixed curve that
-favors mid-size airports with room to grow.
+Each component is 0-100: the average of its metrics' percentiles against US
+airports above the size floor. Size fit is a fixed curve that favors mid-size
+airports with room to grow. The real percentile of each component and of the
+final score is computed separately, since an average of percentiles isn't one.
 """
 from __future__ import annotations
 
@@ -111,6 +112,10 @@ def score_airports(metrics: pd.DataFrame, weights: dict | None = None) -> pd.Dat
     s["score"] = sum(s[c].fillna(50) * w for c, w in weights.items()).round(1)
     s["eligible"] = s["passengers"] >= MIN_PASSENGERS
     s["rank"] = s["score"].where(s["eligible"]).rank(ascending=False, method="min")
+    # A score of 58 doesn't mean "beats 58% of airports", so work that out separately.
+    eligible = s[s["eligible"]]
+    for c in [*weights, "score"]:
+        s[f"{c}_percentile"] = percentile(s[c], eligible[c])
     s["notes"] = s.apply(_notes, axis=1)
 
     s.attrs.update(metrics.attrs, weights=weights, ranked_airports=len(ranked))

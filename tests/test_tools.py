@@ -78,3 +78,16 @@ def test_ambiguous_city_asks_instead_of_guessing():
     assert lookup("Portland, Maine")["iata"] == "PWM"
     assert lookup("Portland OR")["iata"] == "PDX"
     assert lookup("Los Angeles")["iata"] == "LAX"
+
+
+def test_broken_tool_arguments_dont_crash():
+    from airport_agent.agent.loop import parse_args
+    assert parse_args('{"airport": "SFO"') == {}
+    assert parse_args("[1, 2]") == {}
+    assert parse_args('{"airport": "SFO"}') == {"airport": "SFO"}
+
+
+def test_rank_is_reported_as_a_real_percentile(data):
+    results = tools.rank_airports(data)["results"]
+    assert results[0]["score_percentile"] > results[-1]["score_percentile"]
+    assert all(0 <= r["score_percentile"] <= 100 for r in results)

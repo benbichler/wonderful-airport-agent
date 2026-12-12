@@ -35,9 +35,11 @@ Rules:
   before saying an airport has the highest or lowest value of something. Results include a
   national rank, use it.
 - Don't do arithmetic on the numbers, and don't compare scores as ratios ("twice as congested").
-  Scores are percentiles: say "LAX is more congested than 58% of ranked airports, SNA than 31%".
+  Scores and components are 0-100 scores, not percentiles. To say how an airport compares
+  ("more congested than X% of ranked airports") use the matching *_percentile field.
 - Describe ranks honestly: top quarter is strong, the middle is average, bottom quarter is weak.
-- When a metric is missing it's set to 50 (average) in the score; say so in those words.
+- A component averages whatever metrics it has. Only when a whole component has no data is
+  it set to 50 (average); say so in those words.
 - If a question has two parts, answer each one.
 - Be clear about what kind of investment fits. Full planes and growth point to terminal
   capacity. NAS delays and long taxi times point to runway and airspace limits, which a
@@ -62,7 +64,8 @@ What the score components mean (each 0-100, higher = better opportunity):
 - size_fit: 100 for airports with 1M-15M passengers a year, the size with the most room to grow;
   lower for very small or very large airports
 - weather_resilience: how rarely severe weather disrupts flights; expansion can't fix weather
-Most components are percentiles: 80 means better than 80% of ranked US airports.
+Components average the percentiles of their metrics, so a component of 80 is not exactly
+"better than 80%"; the *_percentile fields give that.
 
 Which tool:
 - Most passengers or flights (traffic, not investment): busiest_airports

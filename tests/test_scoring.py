@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from airport_agent.scoring.demand import expected_boarded, solve_demand, unmet_demand
@@ -92,3 +93,15 @@ def test_weather_counts_against_an_airport():
 def test_scoring_works_without_ontime_data():
     s = score_airports(all_metrics(SEG, None))
     assert s["score"].notna().all()
+
+
+def test_renamed_airport_codes_merge_in_delay_data(tmp_path, monkeypatch):
+    from airport_agent.data import ontime
+    old = make_ontime()
+    old = old[old["airport"] == old["airport"].iloc[0]].assign(airport="PBI")
+    new = old.assign(airport="DJT", month=old["month"] + 12)
+    path = tmp_path / "ontime.parquet"
+    pd.concat([old, new]).to_parquet(path, index=False)
+    monkeypatch.setattr(ontime, "SUMMARY", path)
+    loaded = ontime.load()
+    assert set(loaded["airport"]) == {"DJT"} and len(loaded) == 24

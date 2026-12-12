@@ -111,7 +111,10 @@ def show_result(result: dict) -> None:
         st.dataframe(pd.DataFrame(shares).T, width="stretch")
         st.caption("Busiest long-haul routes")
         st.dataframe(pd.DataFrame(result["top_long_haul_routes"]), hide_index=True)
-    for item in result.get("context") or []:
+    context = result.get("context") or []
+    if isinstance(context, dict):
+        context = [item for items in context.values() for item in items]
+    for item in context:
         if isinstance(item, dict):
             links = " ".join(f"[source]({u})" for u in item.get("sources", []))
             st.caption(f"Context: {item.get('fact', '').strip()} {links}")
@@ -159,8 +162,8 @@ with st.sidebar:
     audio = st.audio_input("Record a question", label_visibility="collapsed")
 
     st.divider()
-    st.caption("Scores are 0-100. Most parts are percentiles against US airports with 500k+ "
-               "passengers a year, so 80 means better than 80% of them.")
+    st.caption("Scores are 0-100, built from percentiles against US airports with 500k+ "
+               "passengers a year. Each answer also shows where an airport actually ranks.")
     if st.button("New conversation", width="stretch"):
         st.session_state.agent.reset()
         st.session_state.messages = []
