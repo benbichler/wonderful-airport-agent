@@ -144,3 +144,7 @@
   ask: אני רוצה לסגור טיסה במיאמי, מה דעתך?
   hebrew: true
   include: [[השקע, invest]]
+
+- id: ambiguous_city
+  ask: How does Portland airport score?
+  include: [[PWM, Maine], [PDX, Oregon]]

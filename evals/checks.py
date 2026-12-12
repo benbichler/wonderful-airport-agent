@@ -88,7 +88,10 @@ def _matches(expected, actual) -> bool:
 def _codes(values) -> set[str]:
     out = set()
     for v in values if isinstance(values, list) else [values]:
-        hit = airports.lookup(str(v))
+        try:
+            hit = airports.lookup(str(v))
+        except airports.AmbiguousAirport:
+            hit = None
         out.add(hit["iata"] if hit else str(v).upper())
     return out
 

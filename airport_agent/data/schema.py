@@ -46,3 +46,7 @@ STATE_NAMES = {
     "utah": "UT", "vermont": "VT", "virginia": "VA", "washington": "WA", "west virginia": "WV",
     "wisconsin": "WI", "wyoming": "WY", "puerto rico": "PR", "district of columbia": "DC",
 }
+
+# Airports whose code changed. BTS uses the old code before the change and the new one
+# after, which splits one airport in two, so old codes are mapped to the current one.
+CODE_CHANGES = {"PBI": "DJT"}  # Palm Beach International, renamed in 2026

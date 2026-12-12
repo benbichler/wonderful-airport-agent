@@ -69,3 +69,12 @@ def test_retry_wait_follows_the_provider():
     assert retry_after(Exception("Please try again in 7.5s")) == 8.5
     assert retry_after(Exception("Please try again in 1m2s")) == 63
     assert retry_after(Exception("Please try again in 8m38.4s")) == 65  # capped
+
+
+def test_ambiguous_city_asks_instead_of_guessing():
+    from airport_agent.data.airports import AmbiguousAirport, lookup
+    with pytest.raises(AmbiguousAirport):
+        lookup("Portland")
+    assert lookup("Portland, Maine")["iata"] == "PWM"
+    assert lookup("Portland OR")["iata"] == "PDX"
+    assert lookup("Los Angeles")["iata"] == "LAX"

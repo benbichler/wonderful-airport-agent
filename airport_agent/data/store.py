@@ -8,6 +8,7 @@ from functools import lru_cache
 import pandas as pd
 
 from ..config import CACHE_DIR
+from .schema import CODE_CHANGES
 
 SEGMENTS = CACHE_DIR / "segments.parquet"
 META = CACHE_DIR / "segments_meta.json"
@@ -34,7 +35,10 @@ def save(segments: pd.DataFrame, source: str) -> dict:
 def load() -> pd.DataFrame:
     if not SEGMENTS.exists():
         raise FileNotFoundError("No data yet. Run: python -m airport_agent.refresh")
-    return pd.read_parquet(SEGMENTS)
+    segments = pd.read_parquet(SEGMENTS)
+    for col in ("origin", "dest"):
+        segments[col] = segments[col].replace(CODE_CHANGES)
+    return segments
 
 
 def meta() -> dict:
