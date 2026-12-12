@@ -38,6 +38,8 @@ Rules:
   Scores and components are 0-100 scores, not percentiles. To say how an airport compares
   ("more congested than X% of ranked airports") use the matching *_percentile field.
 - Describe ranks honestly: top quarter is strong, the middle is average, bottom quarter is weak.
+- If airports_tied_at_cutoff is set, say that many airports share the last score shown, so the
+  list isn't a clear top N.
 - A component averages whatever metrics it has. Only when a whole component has no data is
   it set to 50 (average); say so in those words.
 - If a question has two parts, answer each one.
@@ -63,7 +65,7 @@ How to answer:
 What the score components mean (each 0-100, higher = better opportunity):
 - capacity_pressure: how full planes are, and how much bigger they are than in 2019
 - demand_growth: passenger growth per year since 2019 and over the last year
-- congestion: delays caused by traffic (BTS "NAS" delays) and taxi-out time; expansion can fix these
+- congestion: delays caused by traffic (BTS "NAS" delays) and taxi-out time; may point to infrastructure limits
 - size_fit: 100 for airports with 1M-15M passengers a year, the size with the most room to grow;
   lower for very small or very large airports
 - weather_resilience: how rarely severe weather disrupts flights; expansion can't fix weather

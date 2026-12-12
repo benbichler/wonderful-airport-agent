@@ -87,12 +87,18 @@ def rank_airports(data: AirportData, region: str | None = None, airports_list: l
     else:
         picked = eligible
     too_small = [c for c in picked.index if not scores.loc[c, "eligible"]]
-    picked = picked[picked["eligible"]].sort_values("score", ascending=False).head(top_n)
+    matching = picked[picked["eligible"]].sort_values("score", ascending=False)
+    picked = matching.head(top_n)
+    # If the last shown airport is tied with ones that didn't fit, say how many share that score.
+    tied = int((matching["score"] == picked["score"].iloc[-1]).sum()) if len(picked) else 0
+    tied_beyond = len(matching) > len(picked) and tied > (picked["score"] == picked["score"].iloc[-1]).sum()
     return {
         "scope": region or airports_list or "all US airports",
         "period": data.period(),
         "weights": {k: round(v, 2) for k, v in scores.attrs["weights"].items()},
         "only_ranks_airports_with_at_least": f"{MIN_PASSENGERS:,} passengers a year",
+        "total_matching_airports": len(matching),
+        "airports_tied_at_cutoff": tied if tied_beyond else None,
         "results": [data.summary(c, scores) for c in picked.index],
         # Asked for by name but too small to rank, shown apart so they don't push out ranked ones.
         "not_ranked_too_small": [data.summary(c, scores) for c in too_small] or None,

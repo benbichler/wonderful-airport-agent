@@ -105,3 +105,7 @@ def test_renamed_airport_codes_merge_in_delay_data(tmp_path, monkeypatch):
     monkeypatch.setattr(ontime, "SUMMARY", path)
     loaded = ontime.load()
     assert set(loaded["airport"]) == {"DJT"} and len(loaded) == 24
+
+
+def test_weights_sent_as_percentages():
+    assert normalize_weights({"demand_growth": 60}) == normalize_weights({"demand_growth": 0.6})

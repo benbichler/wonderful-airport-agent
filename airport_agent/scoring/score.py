@@ -57,6 +57,8 @@ def normalize_weights(weights: dict | None) -> dict[str, float]:
     given = {k: float(v) for k, v in weights.items()}
     if any(v < 0 for v in given.values()):
         raise ValueError("Weights can't be negative")
+    if any(v > 1 for v in given.values()):
+        given = {k: v / 100 for k, v in given.items()}  # sent as percentages, 60 means 0.6
 
     rest = {k: v for k, v in DEFAULT_WEIGHTS.items() if k not in given}
     given_total = sum(given.values())

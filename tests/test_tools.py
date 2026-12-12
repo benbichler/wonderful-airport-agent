@@ -106,3 +106,12 @@ def test_null_optional_argument_uses_the_default(data):
     spec = next(s for s in tools.tool_specs() if s["function"]["name"] == "route_mix")["function"]["parameters"]
     assert spec["properties"]["long_haul_miles"]["type"] == ["number", "null"]
     assert spec["properties"]["airport"]["type"] == "string"
+
+
+def test_ties_at_the_cutoff_are_reported(data):
+    result = tools.rank_airports(data, weights={"size_fit": 1}, top_n=1)
+    scores = data.scores({"size_fit": 1})
+    top = scores[scores["eligible"]]["score"].max()
+    expected = int((scores[scores["eligible"]]["score"] == top).sum())
+    assert result["airports_tied_at_cutoff"] == (expected if expected > 1 else None)
+    assert result["total_matching_airports"] == int(scores["eligible"].sum())
