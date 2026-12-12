@@ -16,8 +16,9 @@ MAX_STEPS = 6
 MAX_ANSWER_TOKENS = 1200
 # Groq's free tier allows 8,000 tokens a minute, so only the last few exchanges
 # are sent with each question.
-HISTORY_TURNS = 3
+HISTORY_TURNS = 2
 RETRIES = 3
+MAX_WAIT_SECONDS = 65
 
 
 @dataclass
@@ -33,6 +34,19 @@ class Answer:
     text: str
     tool_calls: list[ToolCall] = field(default_factory=list)
     provider_error: str | None = None  # set when the model provider refused the request
+
+
+def is_daily_limit(error: str) -> bool:
+    return any(marker in error for marker in ("per day", "TPD", "RPD"))
+
+
+def retry_after(error: Exception) -> float:
+    headers = getattr(getattr(error, "response", None), "headers", {}) or {}
+    seconds = headers.get("retry-after")
+    if seconds is None:
+        match = re.search(r"try again in (?:(\d+)m)?([\d.]+)s", str(error))
+        seconds = (int(match.group(1) or 0) * 60 + float(match.group(2))) if match else 20
+    return min(float(seconds) + 1, MAX_WAIT_SECONDS)
 
 
 def with_headlines(text: str, calls: list[ToolCall]) -> str:
@@ -80,11 +94,16 @@ class Agent:
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": to_json(result)})
         except (RateLimitError, APIStatusError) as e:
             detail = str(e)
-            if "per day" in detail or "TPD" in detail or "RPD" in detail:
+            if is_daily_limit(detail):
                 text = ("The AI provider's daily limit is used up, so I can't answer right now. "
                         "It resets within 24 hours, or set LLM_MODEL in .env to a model with its own quota.")
-            else:
+            elif e.status_code == 429:
                 text = "The AI provider is rate limiting requests right now. Wait a minute and ask again."
+            elif e.status_code == 413:
+                text = ("That needed more data than the AI provider accepts in one request. "
+                        "Try a narrower question, or start a new conversation.")
+            else:
+                text = f"The AI provider returned an error ({e.status_code}): {detail[:200]}"
             return Answer(text, calls, provider_error=detail)
         except APIConnectionError as e:
             return Answer("I couldn't reach the AI provider. Check the internet connection and try again.",
@@ -107,10 +126,12 @@ class Agent:
                     model=config.LLM_MODEL, messages=messages, tools=tool_specs(),
                     max_tokens=MAX_ANSWER_TOKENS, **options)
                 return response.choices[0].message
-            except RateLimitError:
-                if attempt == RETRIES - 1:
+            except RateLimitError as e:
+                if attempt == RETRIES - 1 or is_daily_limit(str(e)):
                     raise
-                time.sleep(10 * (attempt + 1))  # per-minute limit, so wait it out
+                # A question that needs two lookups makes two requests in the same minute,
+                # which can go past the per-minute limit. Wait as long as the provider asks.
+                time.sleep(retry_after(e))
 
     def reset(self) -> None:
         self.history = []

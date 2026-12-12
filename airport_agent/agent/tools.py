@@ -71,7 +71,7 @@ def resolve(airport: str) -> str:
 # ---- tools -------------------------------------------------------------------
 
 def rank_airports(data: AirportData, region: str | None = None, airports_list: list[str] | None = None,
-                  weights: dict | None = None, top_n: int = 8) -> dict:
+                  weights: dict | None = None, top_n: int = 5) -> dict:
     scores = data.scores(weights)
     eligible = scores[scores["eligible"]]
     if region and region.strip().lower() in NATIONWIDE:
@@ -190,7 +190,7 @@ TOOLS = {
         "region": {"type": "string", "description": "e.g. 'new england', 'pacific', 'california', or a state code "
                    "like 'TX'. Leave out for the whole US."},
         "airports_list": _AIRPORTS, "weights": _WEIGHTS,
-        "top_n": {"type": "integer", "description": "how many to return, default 8"}}, []),
+        "top_n": {"type": "integer", "description": "how many to return, default 5"}}, []),
     "busiest_airports": (busiest_airports, "The airports with the most passengers or flights. Use for traffic "
                          "questions ('where are the most flights'). Busiest is not the same as best investment.", {
         "by": {"type": "string", "enum": ["passengers", "departures"]},

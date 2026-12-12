@@ -13,16 +13,12 @@ from pathlib import Path
 
 import yaml
 
-from airport_agent.agent.loop import Agent
+from airport_agent.agent.loop import Agent, is_daily_limit
 from airport_agent.agent.tools import AirportData
 
 from .checks import content_problems, tool_problems, ungrounded_numbers
 
 HERE = Path(__file__).parent
-
-
-def is_daily_limit(error: str) -> bool:
-    return any(marker in error for marker in ("per day", "TPD", "RPD"))
 
 
 def run_case(case: dict, data: AirportData, turn_delay: float) -> dict:

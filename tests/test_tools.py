@@ -62,3 +62,10 @@ def test_headline_is_added_when_the_model_leaves_it_out():
     assert "51.8%" in with_headlines("Only 2.7% are long haul.", [call])
     already = "Long haul: 2.7% of passenger flights, 51.8% of cargo flights."
     assert with_headlines(already, [call]) == already
+
+
+def test_retry_wait_follows_the_provider():
+    from airport_agent.agent.loop import retry_after
+    assert retry_after(Exception("Please try again in 7.5s")) == 8.5
+    assert retry_after(Exception("Please try again in 1m2s")) == 63
+    assert retry_after(Exception("Please try again in 8m38.4s")) == 65  # capped
