@@ -11,9 +11,8 @@ from datetime import date
 
 import requests
 
-from .config import REFRESH_AFTER_DAYS
-from .data import airports, bts, store, transtats
-from .scoring.metrics import BASELINE_YEAR
+from .config import BASELINE_YEAR, REFRESH_AFTER_DAYS
+from .data import airports, bts, ontime, store, transtats
 
 
 def years_needed(today: date | None = None) -> list[int]:
@@ -60,10 +59,16 @@ def refresh(force: bool = False) -> dict | None:
             raise
         time.sleep(2)
 
-    print("Building the table...")
+    print("Building the T-100 table...")
     segments = bts.load_files(files)
     meta = store.save(segments, "BTS TranStats T-100 Segment (All Carriers)")
-    print(f"Done: {meta['rows']:,} rows, {meta['first_month']} to {meta['last_month']}")
+    print(f"  {meta['rows']:,} rows, {meta['first_month']} to {meta['last_month']}")
+
+    # Only months we don't have yet are downloaded, about 30MB each.
+    print("Updating on-time / delay data...")
+    delays = ontime.refresh()
+    print(f"  {delays[['year', 'month']].drop_duplicates().shape[0]} months of delay data")
+    print("Done.")
     return meta
 
 

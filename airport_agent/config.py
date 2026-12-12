@@ -17,3 +17,6 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3-turbo")
+
+# Last pre-COVID year, used to tell real growth apart from recovery.
+BASELINE_YEAR = 2019
