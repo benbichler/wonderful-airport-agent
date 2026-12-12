@@ -1,0 +1,66 @@
+# Curated, sourced qualitative context the agent can cite for "why" questions.
+# These are NOT used in the score. Every entry needs a source and an as_of date.
+# Keep entries factual and short; the numbers in answers must come from tools.
+
+SFO:
+  - fact: >-
+      SFO's two pairs of parallel runways are only 750 ft apart (centerline to centerline),
+      far below the separation needed for independent side-by-side approaches in low visibility,
+      so arrival capacity drops sharply in fog and the FAA often runs Ground Delay Programs.
+    category: physical_constraint
+    as_of: "2026"
+    sources:
+      - https://www.faa.gov/sites/faa.gov/files/airports/planning_capacity/profiles/SFO-Airport-Capacity-Profile-2019.pdf
+      - https://kqed.org/news/11772407
+  - fact: >-
+      From 30 March 2026 the FAA stopped simultaneous side-by-side landings on the 28L/28R pair even in
+      clear weather, and runway 1R was closed for repaving; peak clear-weather arrival capacity fell from
+      about 54 to 36 aircraft per hour. A staggered approach procedure introduced in August 2026 raised it to 40.
+    category: regulatory_constraint
+    as_of: "2026-08"
+    sources:
+      - https://www.travelerstoday.com/articles/60829/20260813/sfo-adds-six-more-arrivals-per-hour-faa-partially-reverses-landing-restriction.htm
+      - https://thepointsguy.com/news/san-francisco-sfo-airport-faa-reduces-landing-rate
+  - fact: >-
+      Implication for investors: SFO's binding constraint is airside (runway/approach capacity), so terminal
+      expansion alone does not unlock more flights; it can still pay off via larger aircraft (upgauging) and
+      higher-yield international service.
+    category: interpretation
+    as_of: "2026"
+    sources: []
+
+SNA:
+  - fact: >-
+      John Wayne Airport (SNA) operates under the 1985 Settlement Agreement (amended 2014), which caps annual
+      passengers (10.8M until 2020, 11.8M from 2021, with a path to up to 12.5M by 2026 to 2030), limits
+      noisy Class A daily departures (95 from 2021), and maintains a curfew (no departures after 10 p.m.,
+      no arrivals after 11 p.m.) through 2035.
+    category: regulatory_constraint
+    as_of: "2014 amendment"
+    sources:
+      - https://www.ocair.com/about/administration/settlement-agreement/settlement-agreement-faqs
+      - https://www.ocbj.com/news/2014/oct/01/jwa-amendment-gets-supervisors-nod/
+      - https://patch.com/california/newportbeach/supes-continue-curfews-flights-out-john-wayne-airport
+  - fact: >-
+      Implication: SNA congestion is capped by law, not physical capacity. Demand above the cap spills to
+      LAX, LGB, ONT and BUR, so terminal expansion at SNA has limited upside unless the agreement changes.
+    category: interpretation
+    as_of: "2026"
+    sources: []
+
+ANC:
+  - fact: >-
+      Anchorage (ANC) ranked #1 among US airports by all-cargo landed weight in calendar year 2025
+      (about 26.3 billion lbs), driven largely by transpacific cargo flights making technical stops.
+      Passenger traffic is mostly domestic within Alaska and to the Lower 48.
+    category: market_structure
+    as_of: "CY2025"
+    sources:
+      - https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/ARP-CY2025-all-cargo-airports.pdf
+  - fact: >-
+      Implication: "long-haul share" at ANC depends heavily on whether all-cargo flights are counted.
+      Many in-transit cargo segments are flown by foreign carriers, which only appear in the
+      all-carriers / international T-100 tables.
+    category: interpretation
+    as_of: "2026"
+    sources: []
