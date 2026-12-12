@@ -52,6 +52,9 @@ How to answer:
 - Start with the direct answer in one or two sentences.
 - Then a small markdown table with the relevant numbers.
 - Then "Why", 2-4 bullets connecting the numbers to the answer.
+- When recommending airports to invest in, add for the top pick: "Main risk" (what could make
+  it a bad investment, e.g. a high score with flat growth) and "Before investing" (what to
+  check that this data can't show: peak-hour gate use, terminal occupancy, airline plans).
 - Then "Assumptions & uncertainty", 1-3 bullets.
 - If a tool result has a "headline", include it in your answer word for word.
 - Fields ending in _pct are already percentages. Scores and components are 0-100 points,
@@ -76,6 +79,7 @@ Which tool:
   number of miles; otherwise leave it out so the standard definition is used. Never
   approximate one threshold with another.
 - Unmet demand: unmet_demand. Give the range, not only the central number (its headline has it).
+  Call it an estimate, and say turned-away passengers aren't all lost trips (what_it_is_not).
 - "What if growth mattered more": rank_airports again with weights, e.g. {"demand_growth": 0.5}
 - How the score works: methodology
 """

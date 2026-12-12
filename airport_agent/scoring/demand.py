@@ -83,8 +83,9 @@ def unmet_demand(segments: pd.DataFrame, airport: str, k: float = 0.3, target_lo
         "airport": airport,
         "period": window_label(window),
         "headline": (f"Estimated unmet demand: about {total_spilled / 1e6:.2f} million passengers a year "
-                     f"({total_spilled / (flown + total_spilled) * 100:.1f}% of demand), with a plausible range of "
-                     f"{low / 1e6:.2f} to {high / 1e6:.2f} million depending on how much daily demand varies."),
+                     f"({total_spilled / (flown + total_spilled) * 100:.1f}% of demand), with a range of "
+                     f"{low / 1e6:.2f} to {high / 1e6:.2f} million depending on how much daily demand varies. "
+                     f"This is a model estimate, not a count of people who failed to book."),
         "passengers_flown": int(flown),
         "unmet_passengers": {"low_k0.2": int(low), "central": int(total_spilled), "high_k0.4": int(high)},
         "unmet_share_of_demand_pct": round(total_spilled / (flown + total_spilled) * 100, 2),
@@ -97,5 +98,10 @@ def unmet_demand(segments: pd.DataFrame, airport: str, k: float = 0.3, target_lo
             for (y, m), r in busiest.iterrows()
         ],
         "assumptions": "spill model, demand variability k=0.3 (band 0.2-0.4), monthly route averages, "
-                       "no rebooking of turned-away passengers; extra flights assume an 85% load factor",
+                       "demand capped at 1.6x seats, no rebooking of turned-away passengers; "
+                       "extra flights assume an 85% load factor",
+        "what_it_is_not": "the range is a sensitivity to the k assumption, not a confidence interval. "
+                          "Turned-away passengers may book another flight or airport, so this isn't the "
+                          "number of trips lost, and extra flights also need gates and slots this data "
+                          "doesn't show.",
     }
