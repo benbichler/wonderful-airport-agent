@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 
 import pandas as pd
 import streamlit as st
@@ -23,6 +24,27 @@ EXAMPLES = [
     "What is the unmet flight demand in SFO airport and why?",
     "איפה כדאי להשקיע בטקסס?",
 ]
+
+
+# Hebrew answers need right-to-left layout; the question box picks its direction from what's typed.
+st.markdown("""<style>
+.rtl { direction: rtl; text-align: right; }
+.rtl table { direction: rtl; }
+textarea, [data-testid="stSidebar"] button p { unicode-bidi: plaintext; text-align: start; }
+</style>""", unsafe_allow_html=True)
+
+
+def is_hebrew(text: str) -> bool:
+    letters = re.findall(r"[A-Za-z\u0590-\u05FF]", text)
+    return bool(letters) and sum("\u0590" <= c <= "\u05FF" for c in letters) / len(letters) > 0.3
+
+
+def show_text(text: str) -> None:
+    if is_hebrew(text):
+        # Blank lines around the text keep markdown (tables, lists) working inside the div.
+        st.markdown(f'<div class="rtl">\n\n{text}\n\n</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(text)
 
 
 @st.cache_resource(show_spinner=False)
@@ -150,7 +172,7 @@ st.caption("Ask about US airports: rankings, comparisons, congestion, route mix,
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+        show_text(message["content"])
         show_trace(message.get("tool_calls"))
 
 if audio is not None:
@@ -169,11 +191,11 @@ question = typed or st.session_state.pop("pending", None)
 if question:
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
-        st.markdown(question)
+        show_text(question)
     with st.chat_message("assistant"):
         with st.spinner("Looking at the data..."):
             answer = st.session_state.agent.ask(question)
-        st.markdown(answer.text)
+        show_text(answer.text)
         if answer.provider_error:
             with st.expander("Error details"):
                 st.code(answer.provider_error, wrap_lines=True)
