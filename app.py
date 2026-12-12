@@ -76,7 +76,7 @@ def ensure_fresh_data() -> None:
 
 SUMMARY_COLUMNS = ["airport", "name", "state", "score", "rank", "passengers_last_12m", "passengers",
                    "departures", "load_factor_pct", "growth_per_year_since_2019_pct", "growth_last_year_pct",
-                   "nas_delay_rate_pct", "weather_disruption_rate_pct", "taxi_out_minutes",
+                   "nas_arrival_delay_pct", "nas_cancelled_pct", "weather_disruption_rate_pct", "taxi_out_minutes",
                    "opportunity_score", "opportunity_rank", "notes"]
 
 

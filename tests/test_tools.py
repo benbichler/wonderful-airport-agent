@@ -91,3 +91,18 @@ def test_rank_is_reported_as_a_real_percentile(data):
     results = tools.rank_airports(data)["results"]
     assert results[0]["score_percentile"] > results[-1]["score_percentile"]
     assert all(0 <= r["score_percentile"] <= 100 for r in results)
+
+
+def test_small_airport_doesnt_push_out_a_ranked_one(data):
+    data.default_scores.loc["HOT", "eligible"] = False
+    result = tools.rank_airports(data, airports_list=["HOT", "MID"], top_n=1)
+    assert [r["airport"] for r in result["results"]] == ["MID"]
+    assert [r["airport"] for r in result["not_ranked_too_small"]] == ["HOT"]
+
+
+def test_null_optional_argument_uses_the_default(data):
+    result = tools.run_tool(data, "route_mix", json.dumps({"airport": "HUB", "long_haul_miles": None}))
+    assert "error" not in result
+    spec = next(s for s in tools.tool_specs() if s["function"]["name"] == "route_mix")["function"]["parameters"]
+    assert spec["properties"]["long_haul_miles"]["type"] == ["number", "null"]
+    assert spec["properties"]["airport"]["type"] == "string"

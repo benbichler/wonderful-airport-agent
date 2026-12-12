@@ -50,7 +50,8 @@ class AirportData:
             "growth_per_year_since_2019_pct": _pct(row["growth_vs_2019"]),
             "growth_last_year_pct": _pct(row["yoy_growth"]),
             "bigger_planes_than_2019_pct": _pct(row["upgauge_vs_2019"]),
-            "nas_delay_rate_pct": _pct(row["nas_delay_rate"]),
+            "nas_arrival_delay_pct": _pct(row["nas_arrival_delay_rate"]),
+            "nas_cancelled_pct": _pct(row["nas_cancel_rate"]),
             "weather_disruption_rate_pct": _pct(row["weather_disruption_rate"]),
             "taxi_out_minutes": _round(row["taxi_out_minutes"]),
             "notes": row["notes"] or None,
@@ -85,14 +86,16 @@ def rank_airports(data: AirportData, region: str | None = None, airports_list: l
         picked = eligible[eligible["state"].isin(airports.states_for(region))]
     else:
         picked = eligible
-    picked = picked.sort_values("score", ascending=False).head(top_n)
+    too_small = [c for c in picked.index if not scores.loc[c, "eligible"]]
+    picked = picked[picked["eligible"]].sort_values("score", ascending=False).head(top_n)
     return {
         "scope": region or airports_list or "all US airports",
         "period": data.period(),
         "weights": {k: round(v, 2) for k, v in scores.attrs["weights"].items()},
         "only_ranks_airports_with_at_least": f"{MIN_PASSENGERS:,} passengers a year",
-        "below_that_so_not_ranked": [c for c in picked.index if not scores.loc[c, "eligible"]] or None,
         "results": [data.summary(c, scores) for c in picked.index],
+        # Asked for by name but too small to rank, shown apart so they don't push out ranked ones.
+        "not_ranked_too_small": [data.summary(c, scores) for c in too_small] or None,
     }
 
 
@@ -135,8 +138,10 @@ def compare_airports(data: AirportData, airports_list: list[str], weights: dict 
         "period": data.period(),
         "airports": [data.summary(c, scores) for c in codes if c in scores.index],
         "context": {c: data.context[c] for c in codes if c in data.context},
-        "how_to_read": "nas_delay_rate = delays from airport/airspace traffic; weather_disruption_rate = "
-                       "severe weather delays and cancellations; taxi_out_minutes = average time from gate to takeoff.",
+        "how_to_read": "nas_arrival_delay_pct = share of arrivals delayed by airport/airspace traffic; "
+                       "nas_cancelled_pct = share of departures cancelled for the same reason; "
+                       "weather_disruption_rate_pct = weather delays plus weather cancellations, an index; "
+                       "taxi_out_minutes = average time from gate to takeoff.",
     }
 
 
@@ -217,10 +222,16 @@ TOOLS = {
 }
 
 
+def _optional(spec: dict) -> dict:
+    # Models often send null for optional arguments, and some providers reject that unless allowed.
+    return {**spec, "type": [spec["type"], "null"]} if isinstance(spec.get("type"), str) else spec
+
+
 def tool_specs() -> list[dict]:
     return [{"type": "function", "function": {
         "name": name, "description": description,
-        "parameters": {"type": "object", "properties": params, "required": required}}}
+        "parameters": {"type": "object", "required": required,
+                       "properties": {k: v if k in required else _optional(v) for k, v in params.items()}}}}
         for name, (_, description, params, required) in TOOLS.items()]
 
 
@@ -232,7 +243,8 @@ def run_tool(data: AirportData, name: str, arguments: str) -> dict:
         args = json.loads(arguments or "{}")
         # Smaller models sometimes send junk arguments; drop anything the tool doesn't take.
         accepted = set(inspect.signature(func).parameters) - {"data"}
-        return func(data, **{k: v for k, v in args.items() if k in accepted})
+        # null means "not set", so the tool's default applies.
+        return func(data, **{k: v for k, v in args.items() if k in accepted and v is not None})
     except Exception as e:
         # Send the error back to the model so it can fix its call or explain the problem.
         return {"error": f"{type(e).__name__}: {e}"}
