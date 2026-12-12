@@ -43,15 +43,30 @@ SIZE_RAMP_DOWN = (15_000_000, 30_000_000)
 
 
 def normalize_weights(weights: dict | None) -> dict[str, float]:
-    w = dict(DEFAULT_WEIGHTS)
-    if weights:
-        unknown = set(weights) - set(w)
-        if unknown:
-            raise ValueError(f"Unknown components {sorted(unknown)}, expected some of {sorted(w)}")
-        w.update({k: float(v) for k, v in weights.items()})
-    if any(v < 0 for v in w.values()) or sum(w.values()) == 0:
-        raise ValueError("Weights must be non-negative and not all zero")
+    """Weights the user sets are kept as given; the other components share
+    what's left in their default proportions. {"demand_growth": 0.6} means
+    growth is 60% of the score. If the given weights add up to more than 1,
+    or every component is given, everything is rescaled to sum to 1.
+    """
+    if not weights:
+        return dict(DEFAULT_WEIGHTS)
+    unknown = set(weights) - set(DEFAULT_WEIGHTS)
+    if unknown:
+        raise ValueError(f"Unknown components {sorted(unknown)}, expected some of {sorted(DEFAULT_WEIGHTS)}")
+    given = {k: float(v) for k, v in weights.items()}
+    if any(v < 0 for v in given.values()):
+        raise ValueError("Weights can't be negative")
+
+    rest = {k: v for k, v in DEFAULT_WEIGHTS.items() if k not in given}
+    given_total = sum(given.values())
+    if rest and given_total <= 1:
+        scale = (1 - given_total) / sum(rest.values())
+        return {k: given.get(k, DEFAULT_WEIGHTS[k] * scale) for k in DEFAULT_WEIGHTS}
+
+    w = {k: given.get(k, 0.0) for k in DEFAULT_WEIGHTS}
     total = sum(w.values())
+    if total == 0:
+        raise ValueError("At least one weight must be positive")
     return {k: v / total for k, v in w.items()}
 
 

@@ -102,7 +102,9 @@ def delay_metrics(ontime: pd.DataFrame) -> pd.DataFrame:
 def all_metrics(segments: pd.DataFrame, ontime: pd.DataFrame | None) -> pd.DataFrame:
     m = airport_metrics(segments)
     if ontime is not None:
+        attrs = dict(m.attrs)  # join() drops them
         m = m.join(delay_metrics(ontime))
+        m.attrs.update(attrs)
     else:
         for col in ["nas_delay_rate", "weather_disruption_rate", "taxi_out_minutes"]:
             m[col] = np.nan

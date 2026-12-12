@@ -1,20 +1,15 @@
-"""Unmet ("spilled") passenger demand, using the classic airline spill model.
+"""Unmet ("spilled") passenger demand, using the standard airline spill model.
 
-Idea: demand for a flight varies from day to day. When planes are nearly
-full, some days' demand exceeds the seats and those passengers are turned
-away (spilled). We only observe boarded passengers, so we back out the
-unconstrained mean demand that would produce the observed average load:
+Demand for a flight varies day to day. When planes are nearly full, on some
+days more people want to fly than there are seats, and they're turned away.
+We only see the passengers who actually flew, so we work backwards: find the
+average demand that, with normal day-to-day variation, would produce the
+load we observed. Spill = that demand minus the passengers who flew.
 
-    D ~ Normal(mu, (k * mu)^2)        k = demand coefficient of variation
-    boarded = E[min(D, C)] = mu - sigma * L((C - mu) / sigma)
-    L(z) = phi(z) - z * (1 - Phi(z))   standard normal loss function
-
-Solve for mu per route-month, spill = mu - boarded, times departures.
-
-Assumptions (also surfaced to the user): k = 0.30 by default, every flight on
-a route-month has the average seat count, no recapture of spilled passengers
-onto other flights. Results are an estimate with a wide band, so we report
-k = 0.2 / 0.3 / 0.4 as low / central / high.
+Assumptions: demand per flight is normally distributed with a coefficient of
+variation k (0.3 by default, we also report 0.2 and 0.4), every flight on a
+route in a month has the average seat count, and nobody who was turned away
+rebooked on another flight.
 """
 from __future__ import annotations
 
@@ -25,83 +20,82 @@ import pandas as pd
 
 from .metrics import latest_windows, month_number, window_label
 
-SQRT2 = math.sqrt(2.0)
-MAX_DEMAND_MULT = 1.6  # cap mu at 1.6x capacity when planes are essentially always full
+MAX_DEMAND_MULTIPLE = 1.6  # cap demand at 1.6x seats when a route is always full
 
 
-def _loss(z: np.ndarray) -> np.ndarray:
-    phi = np.exp(-0.5 * z * z) / math.sqrt(2 * math.pi)
-    Phi = 0.5 * (1 + np.vectorize(math.erf)(z / SQRT2))
-    return phi - z * (1 - Phi)
+def _normal_cdf(z: np.ndarray) -> np.ndarray:
+    return 0.5 * (1 + np.vectorize(math.erf)(z / math.sqrt(2)))
 
 
-def expected_boarded(mu: np.ndarray, cap: np.ndarray, k: float) -> np.ndarray:
-    sigma = np.maximum(k * mu, 1e-9)
-    return mu - sigma * _loss((cap - mu) / sigma)
+def expected_boarded(demand: np.ndarray, seats: np.ndarray, k: float) -> np.ndarray:
+    """Average passengers flown per flight, E[min(D, seats)] with D ~ Normal(demand, k*demand)."""
+    sigma = np.maximum(k * demand, 1e-9)
+    z = (seats - demand) / sigma
+    pdf = np.exp(-z * z / 2) / math.sqrt(2 * math.pi)
+    return demand - sigma * (pdf - z * (1 - _normal_cdf(z)))
 
 
-def unconstrained_demand(boarded: np.ndarray, cap: np.ndarray, k: float = 0.3, iters: int = 60) -> np.ndarray:
-    """Bisection for mu such that expected_boarded(mu, cap) == boarded (vectorized)."""
-    boarded = np.minimum(boarded, cap * 0.9999)
-    lo = boarded.copy()
-    hi = cap * MAX_DEMAND_MULT
-    for _ in range(iters):
-        mid = (lo + hi) / 2
-        too_low = expected_boarded(mid, cap, k) < boarded
-        lo = np.where(too_low, mid, lo)
-        hi = np.where(too_low, hi, mid)
-    return (lo + hi) / 2
+def solve_demand(boarded: np.ndarray, seats: np.ndarray, k: float) -> np.ndarray:
+    """The demand that produces the observed boarded passengers (found by bisection)."""
+    boarded = np.minimum(boarded, seats * 0.9999)
+    low, high = boarded.copy(), seats * MAX_DEMAND_MULTIPLE
+    for _ in range(60):
+        mid = (low + high) / 2
+        too_low = expected_boarded(mid, seats, k) < boarded
+        low = np.where(too_low, mid, low)
+        high = np.where(too_low, high, mid)
+    return (low + high) / 2
 
 
-def spill_estimate(segments: pd.DataFrame, airport: str, k: float = 0.3,
-                   target_load_factor: float = 0.85) -> dict:
-    cur = latest_windows(segments)["current"]
-    idx = month_number(segments)
-    s = segments[(segments["origin"] == airport) & (segments["service"] == "passenger")
-                 & (idx >= cur[0]) & (idx <= cur[1])]
-    s = (s.groupby(["year", "month", "dest"])[["departures_performed", "seats", "passengers"]]
-         .sum().reset_index())
-    s = s[(s["departures_performed"] > 0) & (s["seats"] > 0)]
-    if s.empty:
-        return {"airport": airport, "error": "no passenger segments in the latest 12 months"}
+def unmet_demand(segments: pd.DataFrame, airport: str, k: float = 0.3, target_load_factor: float = 0.85) -> dict:
+    window = latest_windows(segments)["current"]
+    months = month_number(segments)
+    flights = segments[(segments["origin"] == airport) & (segments["service"] == "passenger")
+                       & months.between(*window)]
+    routes = (flights.groupby(["year", "month", "dest"])[["departures_performed", "seats", "passengers"]]
+              .sum().reset_index())
+    routes = routes[(routes["departures_performed"] > 0) & (routes["seats"] > 0)]
+    if routes.empty:
+        return {"airport": airport, "error": "no passenger flights in the last 12 months"}
 
-    cap = (s["seats"] / s["departures_performed"]).to_numpy()
-    board = (s["passengers"] / s["departures_performed"]).to_numpy()
+    deps = routes["departures_performed"].to_numpy()
+    seats_per_flight = routes["seats"].to_numpy() / deps
+    flown_per_flight = routes["passengers"].to_numpy() / deps
 
-    def run(kk: float) -> np.ndarray:
-        mu = unconstrained_demand(board, cap, kk)
-        return np.maximum(mu - np.minimum(board, cap), 0) * s["departures_performed"].to_numpy()
+    def spilled(kk: float) -> np.ndarray:
+        demand = solve_demand(flown_per_flight, seats_per_flight, kk)
+        return np.maximum(demand - flown_per_flight, 0) * deps
 
-    central = run(k)
-    low, high = run(max(k - 0.1, 0.05)).sum(), run(k + 0.1).sum()
-    s = s.assign(spilled=central, load_factor=s["passengers"] / s["seats"])
+    routes["spilled"] = spilled(k)
+    flown = routes["passengers"].sum()
+    total_spilled = routes["spilled"].sum()
+    avg_seats = routes["seats"].sum() / deps.sum()
 
-    pax = s["passengers"].sum()
-    spilled = central.sum()
-    avg_seats = s["seats"].sum() / s["departures_performed"].sum()
-    by_route = (s.groupby("dest").agg(spilled=("spilled", "sum"), passengers=("passengers", "sum"),
-                                      seats=("seats", "sum"))
-                .assign(load_factor=lambda d: (d["passengers"] / d["seats"]).round(3))
-                .sort_values("spilled", ascending=False).head(8))
-    by_month = (s.groupby(["year", "month"]).agg(spilled=("spilled", "sum"), passengers=("passengers", "sum"),
-                                                seats=("seats", "sum"))
-                .assign(load_factor=lambda d: (d["passengers"] / d["seats"]).round(3)).reset_index())
-    high_lf_share = float(s.loc[s["load_factor"] >= 0.85, "passengers"].sum() / pax)
+    by_route = routes.groupby("dest")[["spilled", "passengers", "seats"]].sum()
+    by_route["load_factor_pct"] = (by_route["passengers"] / by_route["seats"] * 100).round(1)
+    top = by_route.sort_values("spilled", ascending=False).head(6)
 
+    by_month = routes.groupby(["year", "month"])[["spilled", "passengers", "seats"]].sum()
+    busiest = by_month.sort_values("spilled", ascending=False).head(3)
+
+    low, high = spilled(max(k - 0.1, 0.05)).sum(), spilled(k + 0.1).sum()
     return {
         "airport": airport,
-        "window": window_label(cur),
-        "passengers_carried": int(pax),
-        "spilled_passengers": {"low": int(low), "central": int(spilled), "high": int(high)},
-        "spill_rate_pct": round(spilled / (pax + spilled) * 100, 2),
-        "extra_departures_needed_per_year": int(round(spilled / (avg_seats * target_load_factor))),
-        "share_of_passengers_on_routes_above_85pct_lf": round(high_lf_share * 100, 1),
-        "top_routes_by_spill": by_route.round(0).reset_index().to_dict("records"),
-        "by_month": by_month.round(0).to_dict("records"),
-        "assumptions": {
-            "demand_cv_k": k, "band": "k-0.1 to k+0.1",
-            "target_load_factor_for_extra_flights": target_load_factor,
-            "recapture": "none assumed (some spilled travellers rebook other flights, so this is an upper-leaning estimate)",
-            "unit": "route-month averages; within-month day-of-week peaks are not visible in T-100",
-        },
+        "period": window_label(window),
+        "headline": (f"Estimated unmet demand: about {total_spilled / 1e6:.2f} million passengers a year "
+                     f"({total_spilled / (flown + total_spilled) * 100:.1f}% of demand), with a plausible range of "
+                     f"{low / 1e6:.2f} to {high / 1e6:.2f} million depending on how much daily demand varies."),
+        "passengers_flown": int(flown),
+        "unmet_passengers": {"low_k0.2": int(low), "central": int(total_spilled), "high_k0.4": int(high)},
+        "unmet_share_of_demand_pct": round(total_spilled / (flown + total_spilled) * 100, 2),
+        "extra_flights_per_year_to_serve_it": int(total_spilled / (avg_seats * target_load_factor)),
+        "routes_with_most_unmet_demand": [
+            {"dest": d, "unmet": int(r.spilled), "load_factor_pct": r.load_factor_pct} for d, r in top.iterrows()
+        ],
+        "peak_months": [
+            {"month": f"{y}-{m:02d}", "unmet": int(r.spilled), "load_factor_pct": round(r.passengers / r.seats * 100, 1)}
+            for (y, m), r in busiest.iterrows()
+        ],
+        "assumptions": "spill model, demand variability k=0.3 (band 0.2-0.4), monthly route averages, "
+                       "no rebooking of turned-away passengers; extra flights assume an 85% load factor",
     }

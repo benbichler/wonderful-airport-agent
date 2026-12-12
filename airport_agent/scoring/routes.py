@@ -1,55 +1,55 @@
-"""Route mix: haul-length distribution of an airport's departures."""
+"""Haul-length mix of an airport's departures."""
 from __future__ import annotations
 
 import pandas as pd
 
 from .metrics import latest_windows, month_number, window_label
 
-# Statute miles. Long-haul >= 3,000 mi is roughly a 6+ hour flight, a common
-# industry cut-off. Adjustable per question.
-DEFAULT_BANDS = {"short_haul": (0, 800), "medium_haul": (800, 3000), "long_haul": (3000, float("inf"))}
+# Statute miles. 3,000 mi is roughly a 6+ hour flight, a common long-haul cut-off.
+SHORT_HAUL_MAX = 800
+LONG_HAUL_MIN = 3000
 
 
-def route_mix(segments: pd.DataFrame, airport: str, long_haul_mi: float = 3000,
-              short_haul_mi: float = 800) -> dict:
-    """Share of an airport's outbound departures, seats and passengers by haul band,
-    split by passenger vs all-cargo service, over the latest 12 months."""
-    cur = latest_windows(segments)["current"]
-    idx = month_number(segments)
-    s = segments[(segments["origin"] == airport) & (idx >= cur[0]) & (idx <= cur[1])]
-    if s.empty:
-        return {"airport": airport, "error": "no outbound segments in the latest 12 months"}
+def route_mix(segments: pd.DataFrame, airport: str, long_haul_min: float = LONG_HAUL_MIN,
+              short_haul_max: float = SHORT_HAUL_MAX) -> dict:
+    window = latest_windows(segments)["current"]
+    months = month_number(segments)
+    out = segments[(segments["origin"] == airport) & months.between(*window)]
+    if out.empty:
+        return {"airport": airport, "error": "no departures in the last 12 months"}
 
-    bands = {"short_haul": (0, short_haul_mi), "medium_haul": (short_haul_mi, long_haul_mi),
-             "long_haul": (long_haul_mi, float("inf"))}
-    s = s.assign(band=pd.cut(s["distance_mi"], bins=[b[0] for b in bands.values()] + [float("inf")],
-                             labels=list(bands), right=False))
+    band = pd.cut(out["distance_mi"], [0, short_haul_max, long_haul_min, float("inf")],
+                  labels=["short", "medium", "long"], right=False)
+    out = out.assign(band=band)
 
-    def shares(df: pd.DataFrame) -> dict:
-        tot = df["departures_performed"].sum()
-        g = df.groupby("band", observed=False)[["departures_performed", "seats", "passengers"]].sum()
-        return {
-            "departures": int(tot),
-            "share_of_departures": {b: _pct(g.loc[b, "departures_performed"], tot) for b in bands},
-            "share_of_seats": {b: _pct(g.loc[b, "seats"], g["seats"].sum()) for b in bands},
-            "share_of_passengers": {b: _pct(g.loc[b, "passengers"], g["passengers"].sum()) for b in bands},
+    result = {
+        "airport": airport,
+        "period": window_label(window),
+        "definition": f"long haul = {long_haul_min:,.0f}+ miles, short haul = under {short_haul_max:,.0f} miles",
+    }
+    # Report passenger and cargo flights separately: at cargo hubs they tell very different stories.
+    for name, part in [("all_flights", out), ("passenger_flights", out[out["service"] == "passenger"]),
+                       ("cargo_flights", out[out["service"] == "cargo"])]:
+        deps = part.groupby("band", observed=False)["departures_performed"].sum()
+        total = deps.sum()
+        result[name] = {
+            "departures": int(total),
+            "share_pct": {b: round(deps[b] / total * 100, 1) if total else None for b in deps.index},
         }
 
-    long_routes = (s[s["band"] == "long_haul"]
-                   .groupby(["dest", "service"])
-                   .agg(departures=("departures_performed", "sum"), distance_mi=("distance_mi", "max"))
-                   .sort_values("departures", ascending=False).head(10).reset_index())
+    shares = {k: result[k]["share_pct"]["long"] for k in ("passenger_flights", "cargo_flights", "all_flights")}
+    result["headline"] = (
+        f"Long-haul ({long_haul_min:,.0f}+ miles) share of departures: {shares['passenger_flights']}% of "
+        f"passenger flights, {shares['cargo_flights']}% of cargo flights, {shares['all_flights']}% of all flights.")
 
-    return {
-        "airport": airport,
-        "window": window_label(cur),
-        "bands_miles": {k: [v[0], None if v[1] == float("inf") else v[1]] for k, v in bands.items()},
-        "all_service": shares(s),
-        "passenger_only": shares(s[s["service"] == "passenger"]),
-        "cargo_only": shares(s[s["service"] == "cargo"]),
-        "top_long_haul_routes": long_routes.to_dict("records"),
-    }
-
-
-def _pct(a, b) -> float | None:
-    return None if not b else round(float(a) / float(b) * 100, 1)
+    top = (out[out["band"] == "long"]
+           .groupby(["dest", "service"])
+           .agg(departures=("departures_performed", "sum"), miles=("distance_mi", "max"))
+           .sort_values("departures", ascending=False)
+           .head(8)
+           .reset_index())
+    result["top_long_haul_routes"] = [
+        {"dest": r.dest, "service": r.service, "departures": int(r.departures), "miles": int(r.miles)}
+        for r in top.itertuples()
+    ]
+    return result

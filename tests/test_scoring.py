@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from airport_agent.scoring.demand import expected_boarded, spill_estimate, unconstrained_demand
+from airport_agent.scoring.demand import expected_boarded, solve_demand, unmet_demand
 from airport_agent.scoring.metrics import airport_metrics, all_metrics
 from airport_agent.scoring.routes import route_mix
 from airport_agent.scoring.score import breakdown, normalize_weights, score_airports, size_fit
@@ -39,6 +39,14 @@ def test_size_fit_curve():
     assert 0 < fit[1] < 100 and 0 < fit[3] < 100
 
 
+def test_given_weight_is_kept_and_rest_share_the_remainder():
+    w = normalize_weights({"demand_growth": 0.6})
+    assert w["demand_growth"] == pytest.approx(0.6)
+    assert sum(w.values()) == pytest.approx(1)
+    # the others keep their relative proportions
+    assert w["capacity_pressure"] / w["congestion"] == pytest.approx(0.35 / 0.15)
+
+
 def test_weights_validation():
     assert sum(normalize_weights({"size_fit": 2}).values()) == pytest.approx(1)
     with pytest.raises(ValueError):
@@ -56,23 +64,23 @@ def test_explanation_points_sum_to_score():
 
 def test_route_mix_separates_cargo():
     r = route_mix(SEG, "HUB")
-    assert r["passenger_only"]["share_of_departures"]["long_haul"] < r["all_service"]["share_of_departures"]["long_haul"]
-    assert r["cargo_only"]["share_of_departures"]["long_haul"] == 100.0
+    assert r["passenger_flights"]["share_pct"]["long"] < r["all_flights"]["share_pct"]["long"]
+    assert r["cargo_flights"]["share_pct"]["long"] == 100.0
 
 
 def test_spill_model_inverts_correctly():
-    mu = np.array([100.0, 150.0, 200.0])
-    cap = np.array([180.0, 180.0, 180.0])
-    boarded = expected_boarded(mu, cap, 0.3)
-    assert unconstrained_demand(boarded, cap, 0.3) == pytest.approx(mu, rel=1e-3)
+    demand = np.array([100.0, 150.0, 200.0])
+    seats = np.array([180.0, 180.0, 180.0])
+    boarded = expected_boarded(demand, seats, 0.3)
+    assert solve_demand(boarded, seats, 0.3) == pytest.approx(demand, rel=1e-3)
 
 
-def test_spill_higher_when_fuller():
-    hot = spill_estimate(SEG, "HOT")["spill_rate_pct"]
-    cold = spill_estimate(SEG, "COLD")["spill_rate_pct"]
-    assert hot > cold
-    band = spill_estimate(SEG, "HOT")["spilled_passengers"]
-    assert band["low"] <= band["central"] <= band["high"]
+def test_fuller_airport_has_more_unmet_demand():
+    hot = unmet_demand(SEG, "HOT")
+    cold = unmet_demand(SEG, "COLD")
+    assert hot["unmet_share_of_demand_pct"] > cold["unmet_share_of_demand_pct"]
+    band = hot["unmet_passengers"]
+    assert band["low_k0.2"] <= band["central"] <= band["high_k0.4"]
 
 
 def test_weather_counts_against_an_airport():
