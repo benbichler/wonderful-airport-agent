@@ -36,6 +36,14 @@ class Answer:
     provider_error: str | None = None  # set when the model provider refused the request
 
 
+def parse_args(raw: str | None) -> dict:
+    try:
+        args = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+    return args if isinstance(args, dict) else {}
+
+
 def is_daily_limit(error: str) -> bool:
     return any(marker in error for marker in ("per day", "TPD", "RPD"))
 
@@ -89,7 +97,7 @@ class Agent:
                 for tc in message.tool_calls:
                     started = time.time()
                     result = run_tool(self.data, tc.function.name, tc.function.arguments)
-                    calls.append(ToolCall(tc.function.name, json.loads(tc.function.arguments or "{}"), result,
+                    calls.append(ToolCall(tc.function.name, parse_args(tc.function.arguments), result,
                                           int((time.time() - started) * 1000)))
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": to_json(result)})
         except (RateLimitError, APIStatusError) as e:

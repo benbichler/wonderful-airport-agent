@@ -61,13 +61,15 @@ def refresh(force: bool = False) -> dict | None:
 
     print("Building the T-100 table...")
     segments = bts.load_files(files)
-    meta = store.save(segments, "BTS TranStats T-100 Segment (All Carriers)")
-    print(f"  {meta['rows']:,} rows, {meta['first_month']} to {meta['last_month']}")
 
     # Only months we don't have yet are downloaded, about 30MB each.
+    # Saved last, so a failed delay download doesn't leave the data marked as fresh.
     print("Updating on-time / delay data...")
     delays = ontime.refresh()
     print(f"  {delays[['year', 'month']].drop_duplicates().shape[0]} months of delay data")
+
+    meta = store.save(segments, "BTS TranStats T-100 Segment (All Carriers)")
+    print(f"  {meta['rows']:,} rows, {meta['first_month']} to {meta['last_month']}")
     print("Done.")
     return meta
 

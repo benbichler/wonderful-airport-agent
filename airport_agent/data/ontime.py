@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 
 from ..config import CACHE_DIR
+from .schema import CODE_CHANGES
 
 URL = "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
 SUMMARY = CACHE_DIR / "ontime_monthly.parquet"
@@ -91,4 +92,9 @@ def refresh(months: int = 12) -> pd.DataFrame:
 
 
 def load() -> pd.DataFrame | None:
-    return pd.read_parquet(SUMMARY) if SUMMARY.exists() else None
+    if not SUMMARY.exists():
+        return None
+    summary = pd.read_parquet(SUMMARY)
+    summary["airport"] = summary["airport"].replace(CODE_CHANGES)
+    # Months from before and after a rename become one airport.
+    return summary.groupby(["airport", "year", "month"], as_index=False).sum(numeric_only=True)

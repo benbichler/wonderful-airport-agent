@@ -92,8 +92,10 @@ def delay_metrics(ontime: pd.DataFrame) -> pd.DataFrame:
     """Per-airport delay rates over all months in the on-time summary."""
     t = ontime.groupby("airport").sum(numeric_only=True)
     d = pd.DataFrame(index=t.index)
-    d["nas_delay_rate"] = (t["nas_delayed"] + t["nas_cancelled"]) / (t["arrivals"] + t["nas_cancelled"])
-    d["weather_disruption_rate"] = (t["weather_delayed"] + t["weather_cancelled"]) / (t["arrivals"] + t["weather_cancelled"])
+    # Delays are counted on arrivals and cancellations on scheduled departures,
+    # so each share uses its own flights and the two are added.
+    d["nas_delay_rate"] = t["nas_delayed"] / t["arrivals"] + t["nas_cancelled"] / t["scheduled"]
+    d["weather_disruption_rate"] = t["weather_delayed"] / t["arrivals"] + t["weather_cancelled"] / t["scheduled"]
     d["taxi_out_minutes"] = t["taxi_out_minutes"] / t["departed"]
     d["delay_months"] = ontime.groupby("airport").size()
     return d.replace([np.inf, -np.inf], np.nan)
