@@ -48,6 +48,10 @@ def run_case(case: dict, data: AirportData, turn_delay: float) -> dict:
             "problems": problems, "seconds": round(time.time() - started, 1)}
 
 
+def is_rate_limit(detail: str) -> bool:
+    return "429" in detail or "rate limit" in detail.lower() or is_daily_limit(detail)
+
+
 def write_report(results: list[dict]) -> Path:
     ran = [r for r in results if not r.get("skipped")]
     passed = sum(not r["problems"] for r in ran)
@@ -85,6 +89,9 @@ def main() -> None:
         if i:
             time.sleep(args.delay)
         result = run_case(case, data, turn_delay=args.delay / 2)
+        if result.get("skipped") and not is_rate_limit(result["skipped"]):
+            # A real error (bad request, server error) is a failed case, not a reason to stop.
+            result["problems"] = [f"provider error: {result.pop('skipped')[:200]}"]
         if result.get("skipped") and not is_daily_limit(result["skipped"]):
             print(f"[wait] {case['id']}: per-minute limit hit, retrying in 60s")
             time.sleep(60)

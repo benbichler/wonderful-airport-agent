@@ -25,6 +25,7 @@ def numbers_in(text: str) -> list[tuple[float, int, str]]:
     """(value, decimals, original text) for every number in the text, with million/k applied."""
     found = []
     text = RANGE.sub(lambda m: f"{m.group(1)} {m.group(3)} to {m.group(2)} {m.group(3)}", text)
+    text = re.sub(r"(\d)[x×](?![A-Za-z])", r"\1 ", text)  # "1.6x seats"
     for match in NUMBER.finditer(text):
         raw, unit = match.group(1), (match.group(2) or "").lower()
         digits = re.sub(f"[,{SPACES}]", "", raw)
@@ -73,6 +74,8 @@ def ungrounded_numbers(answer: str, results: list, question: str = "") -> list[s
         tolerance = 1.0 if decimals == 0 else 0.5 * 10 ** -decimals
         if "million" in text.lower() or text.rstrip().endswith("M"):
             tolerance *= 1e6
+        elif text.rstrip()[-1:] in ("k", "K") or text.rstrip().endswith("אלף"):
+            tolerance *= 1e3  # "18k" for 18,139
         if value >= 1000:
             tolerance = max(tolerance, value * 0.005)  # "18,100" for 18,139 is fine
         if not any(abs(value - k) <= tolerance * 1.0001 for k in known):
