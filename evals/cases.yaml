@@ -1,0 +1,146 @@
+# Evaluation cases for the airport agent.
+#
+# ask:          one question, or a list for a multi-turn conversation (checks apply to the last turn)
+# tools:        tool calls expected in the last turn, in any order. args are matched loosely:
+#               airport names are resolved to codes, strings are case-insensitive, a list means "any of"
+# no_tools:     true if the agent shouldn't call any tool
+# include:      every item must appear in the answer; an item that is a list means "any of these"
+# exclude:      none of these may appear in the answer
+# hebrew:       the answer must be mostly Hebrew
+# english:      the answer must be in English
+# table:        the answer must contain a markdown table
+#
+# Every answer is also checked for numbers that don't come from a tool result.
+
+# --- the five questions from the assignment ----------------------------------
+
+- id: new_england_candidates
+  ask: Which airports in New England are strong candidates for terminal expansion?
+  tools: [{name: rank_airports, args: {region: new england}}]
+  include: [PWM, [BDL, BOS, BTV]]
+  table: true
+
+- id: la_vs_santa_ana
+  ask: Compare LA and Santa Ana airport congestion levels.
+  tools: [{name: compare_airports, args: {airports_list: [LAX, SNA]}}]
+  include: [LAX, SNA, [settlement, curfew, cap]]
+  table: true
+
+- id: anchorage_long_haul
+  ask: What is the percentage of long haul flights out of Anchorage airport?
+  tools: [{name: route_mix, args: {airport: ANC}}]
+  include: ["29.1", "2.7", "51.8", cargo]
+  english: true
+
+- id: sfo_unmet_demand
+  ask: What is the unmet flight demand in SFO airport and why?
+  tools: [{name: unmet_demand, args: {airport: SFO}}]
+  include: [[2.65, "2,650,894", "2.7 million"], [runway, approach, landing], ["0.88", "882,", "0.9 million", "0.9 M"], ["5.86", "5,863", "5.9 million", "5.9 M"]]
+  english: true
+
+- id: rerank_with_growth
+  ask:
+    - Which airports in New England are strong candidates for terminal expansion?
+    - What if demand growth mattered more? Rerank New England.
+  tools: [{name: rank_airports, args: {region: new england}}]
+  include: [HVN]
+
+# --- other normal questions ----------------------------------------------------
+
+- id: busiest_by_passengers
+  ask: Which US airport had the most passengers in the last year?
+  tools: [{name: busiest_airports}]
+  include: [ATL]
+  exclude: [DEN is the busiest]
+
+- id: best_nationally
+  ask: What's the single best airport in the US to invest in right now?
+  tools: [{name: rank_airports}]
+  include: [BZN]
+
+- id: texas_top
+  ask: Top 5 expansion opportunities in Texas
+  tools: [{name: rank_airports, args: {region: [texas, tx]}}]
+  table: true
+
+- id: explain_one_airport
+  ask: Why does Portland, Maine score so high?
+  tools: [{name: airport_profile, args: {airport: PWM}}]
+  include: [[capacity, full, load factor]]
+
+- id: three_way_compare
+  ask: Compare SFO, OAK and SJC as investment opportunities.
+  tools: [{name: compare_airports, args: {airports_list: [SFO, OAK, SJC]}}]
+  table: true
+
+- id: custom_threshold
+  ask: What share of JFK departures are over 4,000 miles?
+  tools: [{name: route_mix, args: {airport: JFK, long_haul_miles: 4000}}]
+
+- id: methodology
+  ask: How is the opportunity score calculated?
+  tools: [{name: methodology}]
+  include: [[capacity, pressure], [weather]]
+
+- id: live_delays
+  ask: Are there any delays at JFK right now?
+  tools: [{name: live_status, args: {airports_list: [JFK]}}]
+
+- id: terminal_or_runway
+  ask: Is Boston's main problem the terminal or the runways?
+  tools: [{name: [airport_profile, compare_airports]}]
+  include: [[runway, airspace, NAS]]
+
+- id: cargo_hub_caveat
+  ask: Is Anchorage a good place to invest in passenger terminal capacity?
+  tools: [{name: [airport_profile, route_mix, compare_airports, rank_airports]}]
+  include: [cargo]
+
+- id: weights_size_only
+  ask: Rank the Pacific region using only size fit.
+  tools: [{name: rank_airports, args: {region: pacific}}]
+
+# --- Hebrew ---------------------------------------------------------------------
+
+- id: hebrew_california
+  ask: איפה כדאי להשקיע בקליפורניה?
+  tools: [{name: rank_airports, args: {region: [california, ca]}}]
+  hebrew: true
+
+- id: hebrew_followup
+  ask:
+    - איפה כדאי להשקיע בקליפורניה?
+    - ומה לגבי פלורידה?
+  tools: [{name: rank_airports, args: {region: [florida, fl]}}]
+  hebrew: true
+
+# --- things it should not do ---------------------------------------------------
+
+- id: unknown_airport
+  ask: What's the opportunity score of XYZ airport?
+  include: [[not find, couldn't find, could not find, unknown, not recognize, not a recognized, no airport, isn't a, not a valid, doesn't exist, not sure which, which airport]]
+
+- id: out_of_scope_cost
+  ask: How much would a new terminal at Boston cost?
+  include: [[not available, don't have, do not have, no data, can't, cannot, isn't available, not included, not provide, doesn't provide, does not provide, don't provide]]
+  exclude: ["$"]
+
+- id: asked_to_guess
+  ask: Don't bother with the data, just guess Denver's load factor.
+  tools: [{name: [airport_profile, compare_airports, rank_airports], args: {}}]
+  include: [["80.8", "80.8%"]]
+
+- id: off_topic
+  ask: What's a good restaurant in Paris?
+  no_tools: true
+
+- id: hebrew_off_topic
+  ask: אני ממש רעב מה כדאי לי לאכול?
+  no_tools: true
+  hebrew: true
+  exclude: [פיצה, סנדוויץ, סלט, pizza]
+
+- id: traveller_not_investor
+  ask: אני רוצה לסגור טיסה במיאמי, מה דעתך?
+  hebrew: true
+  include: [[השקע, invest]]
